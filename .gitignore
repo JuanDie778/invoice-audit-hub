@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Test & lint caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Runtime SQLite & local outputs
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+data/cache/
+outputs/
+
+# Environment secrets
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db

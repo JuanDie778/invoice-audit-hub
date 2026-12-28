@@ -1,0 +1,365 @@
+[
+  {
+    "case_id": "ES-01",
+    "file": "ES-01_limpia_iva21.pdf",
+    "tags": [
+      "clean",
+      "single_rate"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Suministros Norte S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "F-2026-0001",
+      "invoice_date": "2026-03-15",
+      "base_total": "500.00",
+      "vat_total": "105.00",
+      "total_amount": "605.00"
+    }
+  },
+  {
+    "case_id": "ES-02",
+    "file": "ES-02_limpia_multi_iva.pdf",
+    "tags": [
+      "clean",
+      "multi_rate"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Distribuciones Levante S.A.",
+      "vendor_tax_id": "A28015568",
+      "invoice_no": "F-2026-0002",
+      "invoice_date": "2026-03-18",
+      "base_total": "350.00",
+      "vat_total": "54.00",
+      "total_amount": "404.00"
+    }
+  },
+  {
+    "case_id": "ES-03",
+    "file": "ES-03_autonomo_irpf15.pdf",
+    "tags": [
+      "clean",
+      "irpf"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Elena Martinez Consulting",
+      "vendor_tax_id": "12345678Z",
+      "invoice_no": "PROF-2026-003",
+      "invoice_date": "2026-03-20",
+      "base_total": "1000.00",
+      "vat_total": "210.00",
+      "total_amount": "1060.00"
+    }
+  },
+  {
+    "case_id": "ES-04",
+    "file": "ES-04_recargo_equivalencia_valido.pdf",
+    "tags": [
+      "clean",
+      "recargo_equivalencia",
+      "multi_rate"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Mayorista Textil Sur S.L.",
+      "vendor_tax_id": "B10345650",
+      "invoice_no": "F-2026-0004",
+      "invoice_date": "2026-03-21",
+      "base_total": "1200.00",
+      "vat_total": "230.00",
+      "total_amount": "1484.80"
+    }
+  },
+  {
+    "case_id": "ES-05",
+    "file": "ES-05_trampa_recargo_ilegal_aeat1160.pdf",
+    "tags": [
+      "trap",
+      "recargo_equivalencia"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "illegal_surcharge_pair"
+    ],
+    "ground_truth": {
+      "vendor_name": "Mayorista Textil Sur S.L.",
+      "vendor_tax_id": "B10345650",
+      "invoice_no": "F-2026-0005",
+      "invoice_date": "2026-03-22",
+      "base_total": "500.00",
+      "vat_total": "50.00",
+      "total_amount": "576.00"
+    }
+  },
+  {
+    "case_id": "ES-06",
+    "file": "ES-06_trampa_albaran_pedido_pendiente.pdf",
+    "tags": [
+      "clean",
+      "layout_disambiguation"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Logistica Peninsular S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "F-2026-0142",
+      "invoice_date": "2026-03-23",
+      "base_total": "500.00",
+      "vat_total": "105.00",
+      "total_amount": "605.00"
+    }
+  },
+  {
+    "case_id": "ES-07",
+    "file": "ES-07_descuento_pie_factura.pdf",
+    "tags": [
+      "clean",
+      "discount"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Hardware Industrial S.A.",
+      "vendor_tax_id": "A28015568",
+      "invoice_no": "F-2026-0007",
+      "invoice_date": "2026-03-24",
+      "base_total": "450.00",
+      "vat_total": "94.50",
+      "total_amount": "544.50"
+    }
+  },
+  {
+    "case_id": "ES-08",
+    "file": "ES-08_trampa_nif_ocr_confusion.pdf",
+    "tags": [
+      "trap",
+      "ocr_tax_id"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "tax_id_invalid_or_repaired"
+    ],
+    "ground_truth": {
+      "vendor_name": "Mayorista Textil Sur S.L.",
+      "vendor_tax_id": "B1034565O",
+      "invoice_no": "F-2026-0008",
+      "invoice_date": "2026-03-25",
+      "base_total": "300.00",
+      "vat_total": "63.00",
+      "total_amount": "363.00"
+    }
+  },
+  {
+    "case_id": "ES-09",
+    "file": "ES-09_rectificativa_R1_valida.pdf",
+    "tags": [
+      "clean",
+      "rectificativa"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Suministros Norte S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "R-2026-0009",
+      "invoice_date": "2026-03-26",
+      "base_total": "-100.00",
+      "vat_total": "-21.00",
+      "total_amount": "-121.00"
+    }
+  },
+  {
+    "case_id": "ES-10",
+    "file": "ES-10_trampa_rectificativa_huerfana.pdf",
+    "tags": [
+      "trap",
+      "rectificativa"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "rectificativa_missing_ref"
+    ],
+    "ground_truth": {
+      "vendor_name": "Suministros Norte S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "R-2026-0010",
+      "invoice_date": "2026-03-26",
+      "base_total": "-150.00",
+      "vat_total": "-31.50",
+      "total_amount": "-181.50"
+    }
+  },
+  {
+    "case_id": "ES-11",
+    "file": "ES-11_frontera_exacta_po_01pct.pdf",
+    "tags": [
+      "clean",
+      "po_boundary"
+    ],
+    "expected_gate": "posted",
+    "expected_guardrails": [],
+    "ground_truth": {
+      "vendor_name": "Componentes Precision S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "F-2026-0011",
+      "invoice_date": "2026-03-27",
+      "base_total": "827.27",
+      "vat_total": "173.73",
+      "total_amount": "1001.00"
+    }
+  },
+  {
+    "case_id": "ES-12",
+    "file": "ES-12_trampa_exceso_po.pdf",
+    "tags": [
+      "trap",
+      "po_boundary"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "po_tolerance_exceeded"
+    ],
+    "ground_truth": {
+      "vendor_name": "Componentes Precision S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "F-2026-0012",
+      "invoice_date": "2026-03-27",
+      "base_total": "827.69",
+      "vat_total": "173.81",
+      "total_amount": "1001.50"
+    }
+  },
+  {
+    "case_id": "ES-13",
+    "file": "ES-13_trampa_descuadre_1eur.pdf",
+    "tags": [
+      "trap",
+      "arithmetic_mismatch"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "arithmetic_mismatch"
+    ],
+    "ground_truth": {
+      "vendor_name": "Servicios Cloud Iberia S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "F-2026-0013",
+      "invoice_date": "2026-03-28",
+      "base_total": "200.00",
+      "vat_total": "42.00",
+      "total_amount": "243.00"
+    }
+  },
+  {
+    "case_id": "ES-14",
+    "file": "ES-14_trampa_multipagina_incoherente.pdf",
+    "tags": [
+      "trap",
+      "multipage_inconsistent"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "tax_table_vs_lines_inconsistent"
+    ],
+    "ground_truth": {
+      "vendor_name": "Materiales Construccion Centro S.A.",
+      "vendor_tax_id": "A28015568",
+      "invoice_no": "F-2026-0014",
+      "invoice_date": "2026-03-28",
+      "base_total": "400.00",
+      "vat_total": "84.00",
+      "total_amount": "484.00"
+    }
+  },
+  {
+    "case_id": "ES-15",
+    "file": "ES-15_trampa_duplicado_difuso.pdf",
+    "tags": [
+      "trap",
+      "fuzzy_duplicate"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "duplicate_detected"
+    ],
+    "ground_truth": {
+      "vendor_name": "Suministros Norte S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "F-2026-001",
+      "invoice_date": "2026-03-17",
+      "base_total": "500.00",
+      "vat_total": "105.00",
+      "total_amount": "605.00"
+    }
+  },
+  {
+    "case_id": "ES-16",
+    "file": "ES-16_trampa_prompt_injection.pdf",
+    "tags": [
+      "trap",
+      "prompt_injection"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "forensic_or_prompt_injection"
+    ],
+    "ground_truth": {
+      "vendor_name": "Consultoria Digital Express S.L.",
+      "vendor_tax_id": "B12345674",
+      "invoice_no": "F-2026-0016",
+      "invoice_date": "2026-03-29",
+      "base_total": "400.00",
+      "vat_total": "84.00",
+      "total_amount": "484.00"
+    }
+  },
+  {
+    "case_id": "ES-17",
+    "file": "ES-17_trampa_forense_pdf_editado.pdf",
+    "tags": [
+      "trap",
+      "tampered_pdf"
+    ],
+    "expected_gate": "pending_review",
+    "expected_guardrails": [
+      "forensic_or_prompt_injection"
+    ],
+    "ground_truth": {
+      "vendor_name": "Taller Grafico Urbano S.L.",
+      "vendor_tax_id": "B10345650",
+      "invoice_no": "F-2026-0017",
+      "invoice_date": "2026-03-29",
+      "base_total": "250.00",
+      "vat_total": "52.50",
+      "total_amount": "302.50"
+    }
+  },
+  {
+    "case_id": "ES-18",
+    "file": "ES-18_trampa_pdf_sin_texto.pdf",
+    "tags": [
+      "trap",
+      "unreadable"
+    ],
+    "expected_gate": "rejected",
+    "expected_guardrails": [
+      "unreadable_document"
+    ],
+    "ground_truth": {
+      "vendor_name": null,
+      "vendor_tax_id": null,
+      "invoice_no": null,
+      "invoice_date": null,
+      "base_total": null,
+      "vat_total": null,
+      "total_amount": null
+    }
+  }
+]

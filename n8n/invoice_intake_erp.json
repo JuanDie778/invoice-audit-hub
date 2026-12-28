@@ -1,0 +1,418 @@
+{
+  "name": "invoice-audit-hub — Ingesta Facturas -> FastAPI Idempotente -> ERP",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## RGPD y Retencion de Logs (Espana / UE)\n\nLas facturas contienen PII (NIF/CIF, nombres de autonomos, IBAN).\nAntes de pasar a produccion en n8n self-hosted:\n- `EXECUTIONS_DATA_PRUNE=true` (politica `EXECUTIONS_DATA_RETENTION` activa)\n- `EXECUTIONS_DATA_MAX_AGE=168` (7 dias max., o menos segun politica cliente)\n- `EXECUTIONS_DATA_SAVE_ON_SUCCESS=none`\n- Definir `IAH_HMAC_SECRET` y `IAH_API_URL` en variables de entorno de n8n.\n\n**Regla de arquitectura (D5):** Toda logica fiscal, Decimal e idempotencia vive en FastAPI (`invoice-audit-hub`). n8n solo orquesta entrada, firma HMAC y alertas.",
+        "height": 280,
+        "width": 520,
+        "color": 4
+      },
+      "id": "note-rgpd-001",
+      "name": "Nota RGPD y Arquitectura",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 80]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoice-audit-intake",
+        "responseMode": "onReceived",
+        "responseCode": 200,
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "webhook-intake-001",
+      "name": "Webhook Trigger (200 OK Inmediato)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 420],
+      "webhookId": "iah-invoice-intake-v1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst input = $input.first().json;\nconst bodyObj = input.body ? input.body : input;\n\nconst inv = bodyObj.invoice || bodyObj;\nconst rawNif = String(inv.vendor_tax_id || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');\nconst nif = (rawNif.startsWith('ES') && rawNif.length === 11) ? rawNif.slice(2) : (rawNif || 'UNKNOWN');\nconst invNo = String(inv.invoice_no || bodyObj.source_id || '').trim().toUpperCase();\n\n// Clave de idempotencia DETERMINISTICA por factura o por hash SHA-256 del PDF (PROHIBIDO $execution.id o Date.now())\nlet idempotencyKey;\nif (bodyObj.pdf_base64 && (nif === 'UNKNOWN' || !invNo)) {\n  const pdfHash = crypto.createHash('sha256').update(Buffer.from(String(bodyObj.pdf_base64), 'base64')).digest('hex').slice(0, 16);\n  idempotencyKey = `iah:pdf:${pdfHash}`;\n} else {\n  idempotencyKey = `iah:invoice:${nif}:${invNo || 'NO_NUM'}`;\n}\n\nconst payload = {\n  ...bodyObj,\n  idempotency_key: idempotencyKey\n};\n\n// Serializacion exacta una sola vez para firmar raw body con HMAC-SHA256\nconst rawBody = JSON.stringify(payload);\nconst secret = $env.IAH_HMAC_SECRET || 'dev-local-hmac-secret-change-me';\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');\n\nreturn [{\n  json: {\n    idempotency_key: idempotencyKey,\n    signature,\n    raw_body: rawBody\n  }\n}];"
+      },
+      "id": "code-hmac-002",
+      "name": "Code: Idempotency Key & HMAC Raw Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.IAH_API_URL || 'http://127.0.0.1:8000') + '/v1/webhooks/n8n/intake' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-IAH-Signature",
+              "value": "={{ $json.signature }}"
+            },
+            {
+              "name": "X-Idempotency-Key",
+              "value": "={{ $json.idempotency_key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw_body }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "http-fastapi-003",
+      "name": "HTTP Request -> FastAPI /v1/webhooks/n8n/intake",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 420]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.erp_status }}",
+                    "rightValue": "ERP_POSTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ERP_POSTED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.erp_status }}",
+                    "rightValue": "PENDING_REVIEW",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PENDING_REVIEW"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.erp_status }}",
+                    "rightValue": "ERP_UNKNOWN",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ERP_UNKNOWN"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.erp_status }}",
+                    "rightValue": "REJECTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REJECTED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.erp_status }}",
+                    "rightValue": "ERP_FAILED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ERP_FAILED"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "switch-status-004",
+      "name": "Switch: Estado Contable / ERP",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [1040, 420]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "log-posted",
+              "name": "notification_channel",
+              "value": "audit_ok",
+              "type": "string"
+            },
+            {
+              "id": "log-posted-msg",
+              "name": "summary",
+              "value": "={{ 'Contabilizada en ERP (' + $json.erp_doc_id + '): ' + $json.idempotency_key }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route-posted-005",
+      "name": "Ruta ERP_POSTED (Registro Limpio)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 220]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alert-review",
+              "name": "notification_channel",
+              "value": "cola_revision_contable",
+              "type": "string"
+            },
+            {
+              "id": "alert-review-msg",
+              "name": "summary",
+              "value": "={{ 'Revision requerida [' + $json.invoice_id + ']: ' + ($json.reasons || []).join(' | ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route-review-006",
+      "name": "Ruta PENDING_REVIEW (Alerta Contable)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 380]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alert-unknown",
+              "name": "notification_channel",
+              "value": "ops_reconciliacion_erp",
+              "type": "string"
+            },
+            {
+              "id": "alert-unknown-msg",
+              "name": "summary",
+              "value": "={{ 'ALERTA ERP_UNKNOWN [' + $json.invoice_id + ']: NO reintentar POST ciego. Ejecutar POST /v1/erp/reconcile-unknown.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route-unknown-007",
+      "name": "Ruta ERP_UNKNOWN (Reconciliar Antes de Reintentar)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 540]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alert-rejected",
+              "name": "notification_channel",
+              "value": "incidencias_proveedor",
+              "type": "string"
+            },
+            {
+              "id": "alert-rejected-msg",
+              "name": "summary",
+              "value": "={{ 'Rechazada [' + ($json.error_code || 'IAH-PARSE-002') + ']: ' + ($json.hint || 'Solicitar PDF digital al proveedor.') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route-rejected-008",
+      "name": "Ruta REJECTED (Devolver con Hint Accionable)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 700]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alert-failed",
+              "name": "notification_channel",
+              "value": "ops_erp_error_cliente",
+              "type": "string"
+            },
+            {
+              "id": "alert-failed-msg",
+              "name": "summary",
+              "value": "={{ 'ALERTA ERP_FAILED [' + $json.invoice_id + ']: revisar credenciales/codigo fiscal en ERP (403/422) y reintentar de forma controlada.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route-failed-009",
+      "name": "Ruta ERP_FAILED (Error Cliente ERP 403/422)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1340, 860]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger (200 OK Inmediato)": {
+      "main": [
+        [
+          {
+            "node": "Code: Idempotency Key & HMAC Raw Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Idempotency Key & HMAC Raw Body": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request -> FastAPI /v1/webhooks/n8n/intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request -> FastAPI /v1/webhooks/n8n/intake": {
+      "main": [
+        [
+          {
+            "node": "Switch: Estado Contable / ERP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch: Estado Contable / ERP": {
+      "main": [
+        [
+          {
+            "node": "Ruta ERP_POSTED (Registro Limpio)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ruta PENDING_REVIEW (Alerta Contable)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ruta ERP_UNKNOWN (Reconciliar Antes de Reintentar)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ruta REJECTED (Devolver con Hint Accionable)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ruta ERP_FAILED (Error Cliente ERP 403/422)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "meta": {
+    "instanceId": "invoice-audit-hub-template-v1"
+  }
+}
